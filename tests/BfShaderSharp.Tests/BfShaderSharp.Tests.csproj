@@ -26,8 +26,8 @@
     <ProjectReference Include="..\..\src\BfShaderSharp.Preparation\BfShaderSharp.Preparation.csproj" />
     <ProjectReference Include="..\..\src\BfShaderSharp.Materials\BfShaderSharp.Materials.csproj" />
     <ProjectReference Include="..\..\src\BfShaderSharp.Assets\BfShaderSharp.Assets.csproj" />
-    <ProjectReference Include="..\..\lib\vendor\ZsDicSharp\src\ZsDicSharp\ZsDicSharp.csproj" />
-    <ProjectReference Include="..\..\lib\vendor\BfresSharp\lib\vendor\SarcSharp\src\SarcSharp\SarcSharp.csproj" />
+    <ProjectReference Include="$(BfShaderLibRoot)\ZsDicSharp\src\ZsDicSharp\ZsDicSharp.csproj" />
+    <ProjectReference Include="$(BfShaderNestedLibRoot)\SarcSharp\src\SarcSharp\SarcSharp.csproj" />
   </ItemGroup>
 
 </Project>

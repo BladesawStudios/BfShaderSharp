@@ -11,7 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BfShaderSharp\BfShaderSharp.csproj" />
-    <ProjectReference Include="..\..\lib\vendor\BfresSharp\src\BfresSharp\BfresSharp.csproj" />
+    <ProjectReference Include="$(BfShaderLibRoot)\BfresSharp\src\BfresSharp\BfresSharp.csproj" />
   </ItemGroup>
 
   <ItemGroup>
