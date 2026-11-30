@@ -20,7 +20,7 @@ Ryujinx translator DLLs in `lib/ryujinx` are the remaining platform-neutral depe
 
 ## Modded models
 
-`ModelAssetPreparer.Prepare` prepares one model file that is not in the dump into a pack of its own, through the importers the dump's models use, against the user's own romfs for shader programs and textures. Textures come from the files given with the model and the BNTX files embedded in it first, then from the romfs. CLI: `bfshader model <romfs> <model.bfres> <out.bfap> [--texture <file.bntx>]...`. A host opens the result beside the game's pack.
+`ModelAssetPreparer.Prepare` prepares one model file that is not in the dump into a pack of its own, through the importers the dump's models use, against the user's own romfs for shader programs and textures. Textures come from the files given with the model and the BNTX files embedded in it first, then from the romfs; the ones its texture pattern animations switch to, in the model file and in the romfs's animation files of its stem, are prepared with the ones it samples. CLI: `bfshader model <romfs> <model.bfres> <out.bfap> [--texture <file.bntx>]...`. A host opens the result beside the game's pack.
 
 ## Prepared files
 

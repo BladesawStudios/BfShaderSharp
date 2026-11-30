@@ -40,6 +40,16 @@ public sealed class RomfsFilesTests : IDisposable
     }
 
     [Fact]
+    public void AModelsAnimationFilesAreItsAnimFilesAndTheFilesOfItsAnimationStem()
+    {
+        foreach (string file in new[] { "Land_A.anim.bfres.zs", "Land_A_Animation.anim.bfres.zs", "Land_A_Animation.sbfres", "Land_A_L.anim.bfres.zs" })
+            File.WriteAllBytes(Path.Combine(_root, "Model", file), [1]);
+        using RomfsFiles romfs = new(_root);
+        Assert.Equal(["Land_A.anim.bfres.zs", "Land_A_Animation.anim.bfres.zs", "Land_A_Animation.sbfres"], romfs.AnimationFiles("Land_A").Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Empty(romfs.AnimationFiles("Link"));
+    }
+
+    [Fact]
     public void StemIsTheNameUpToTheFirstDot()
     {
         Assert.Equal("Land_A", RomfsFiles.StemOf("x/Model/Land_A.Land_A_01.bfres.zs"));

@@ -12,6 +12,7 @@ namespace BfShaderSharp.Assets;
 /// material) and shape animations are each stored as one record named by the file's stem, a slash and the animation's name.
 /// They bind by bone, material or shape name, not by index, so any model with those names can play them. Curves are kept
 /// as the file holds them, compressed keys included. Hashed names of a Switch 2 file are resolved through the name table.
+/// The textures a material animation's patterns choose from are added to the ones the preparation wants.
 /// Returns the number of animations stored.
 /// </remarks>
 public static class AnimationImporter
@@ -20,15 +21,26 @@ public static class AnimationImporter
     {
         int count = 0;
         HashSet<string> names = [];
+        UseTextures(context, file);
         foreach (SkeletalAnim animation in file.SkeletalAnims.Values) count += Store(context, PackEntryKind.SkeletalAnim, names, stem, animation.Name, Skeletal(animation).Write);
-        (byte Kind, ResDict<MaterialAnim> Anims)[] materialAnims = [(0, file.MaterialAnims), (1, file.ShaderParamAnims), (2, file.ColorAnims), (3, file.TexSrtAnims), (4, file.TexPatternAnims)];
-        foreach ((byte kind, ResDict<MaterialAnim> anims) in materialAnims)
+        foreach ((byte kind, ResDict<MaterialAnim> anims) in MaterialAnims(file))
         foreach (MaterialAnim animation in anims.Values) count += Store(context, PackEntryKind.MaterialAnim, names, stem, animation.Name, Material(context, kind, animation).Write);
         foreach (VisibilityAnim animation in file.VisibilityAnims.Values) count += Store(context, PackEntryKind.VisibilityAnim, names, stem, animation.Name, Visibility(0, animation).Write);
         foreach (VisibilityAnim animation in file.MatVisibilityAnims.Values) count += Store(context, PackEntryKind.VisibilityAnim, names, stem, animation.Name, Visibility(1, animation).Write);
         foreach (ShapeAnim animation in file.ShapeAnims.Values) count += Store(context, PackEntryKind.ShapeAnim, names, stem, animation.Name, Shape(animation).Write);
         return count;
     }
+
+    /// <summary>Adds the textures a file's texture patterns choose from to the ones the preparation wants.</summary>
+    public static void UseTextures(AssetContext context, ResFile file)
+    {
+        foreach (string texture in MaterialAnims(file).SelectMany(group => group.Anims.Values).SelectMany(animation => animation.TextureNames))
+            if (texture != "") context.UsedTextures.TryAdd(texture, 0);
+    }
+
+    // The material animation groups of a file, each with the kind its records are told apart by.
+    private static (byte Kind, ResDict<MaterialAnim> Anims)[] MaterialAnims(ResFile file) =>
+        [(0, file.MaterialAnims), (1, file.ShaderParamAnims), (2, file.ColorAnims), (3, file.TexSrtAnims), (4, file.TexPatternAnims)];
 
     private static int Store(AssetContext context, PackEntryKind kind, HashSet<string> taken, string stem, string name, Action<RecordWriter> write)
     {

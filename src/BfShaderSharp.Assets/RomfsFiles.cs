@@ -50,6 +50,10 @@ public sealed class RomfsFiles : IDisposable
     public IReadOnlyList<string> ModelTextureFiles(string stem) =>
         [.. Files("Model", stem + ".Tex*.sbfres").Concat(PackedModels().Where(path => Path.GetFileName(path).StartsWith(stem + ".Tex", StringComparison.Ordinal))).Where(path => StemOf(path) == stem).Order(StringComparer.Ordinal)];
 
+    // The files a game keeps a model's animations in, beside the model's own: Stem.anim files and the files of the stem Stem_Animation.
+    public IReadOnlyList<string> AnimationFiles(string stem) =>
+        [.. ModelFiles([stem, stem + "_Animation"]).Where(path => !string.Equals(StemOf(path), stem, StringComparison.OrdinalIgnoreCase) || Path.GetFileName(path).StartsWith(stem + ".anim.", StringComparison.OrdinalIgnoreCase))];
+
     public string? TextureFile(string name) =>
         new[] { ("Tex", ".bntx.zs"), ("Tex", ".bntx"), ("TexToGo", ".txtg"), ("TexToGo", ".bntx.zs"), ("TexToGo", ".bntx") }
             .Select(place => Resolve(Path.Combine(place.Item1, name + place.Item2))).FirstOrDefault(path => path is not null);
