@@ -73,6 +73,6 @@ public sealed class MaterialShaderSelector
         return choices;
     }
 
-    // A material holds a boolean option as True or False; the shader names those choices 1 and 0.
-    private static string ChoiceOf(string value) => value switch { "True" => "1", "False" => "0", _ => value };
+    // The shader's name of a choice a material states: a boolean option it holds as True or False has the choices 1 and 0.
+    public static string ChoiceOf(string value) => value switch { "True" => "1", "False" => "0", _ => value };
 }
