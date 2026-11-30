@@ -150,6 +150,17 @@ public sealed class ImporterTests : IDisposable
     }
 
     [Fact]
+    public void TheTexturesAPatternChoosesFromAreWanted()
+    {
+        ResFile file = new();
+        MaterialAnim blink = new() { Name = "Blink", FrameCount = 2 };
+        blink.TextureNames.AddRange(["Eye_Open", "Eye_Closed", ""]);
+        file.TexPatternAnims.Add("Blink", blink);
+        AnimationImporter.Import(_context, "Link", file);
+        Assert.Equal(["Eye_Closed", "Eye_Open"], _context.UsedTextures.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void ShapesWithAnOutOfRangeVertexBufferAreAFormatError()
     {
         ResModel model = Model("Mt_A", new byte[12]);
