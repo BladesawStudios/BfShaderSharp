@@ -47,8 +47,9 @@ public sealed class RomfsFiles : IDisposable
     public IReadOnlyList<string> ShaderFiles() => [.. Files("Shader", "*.bfsha*", layered: false).Concat(PackedShaders()).Order(StringComparer.Ordinal)];
 
     // The files of a model's own textures: a Breath of the Wild model keeps them as BNTX files inside its Tex.sbfres, Tex1.sbfres and so on, loose in the Model folder or inside the pack that holds the model.
+    // A model whose name ends in a number also has the files of the name without it, after any of its own.
     public IReadOnlyList<string> ModelTextureFiles(string stem) =>
-        [.. Files("Model", stem + ".Tex*.sbfres").Concat(PackedModels().Where(path => Path.GetFileName(path).StartsWith(stem + ".Tex", StringComparison.Ordinal))).Where(path => StemOf(path) == stem).Order(StringComparer.Ordinal)];
+        [.. TextureFilesNamed(stem).Concat(SharedStemOf(stem) is { } shared ? TextureFilesNamed(shared) : [])];
 
     // The files a game keeps a model's animations in, beside the model's own: Stem.anim files and the files of the stem Stem_Animation.
     public IReadOnlyList<string> AnimationFiles(string stem) =>
@@ -69,6 +70,13 @@ public sealed class RomfsFiles : IDisposable
         return dot < 0 ? name : name[..dot];
     }
 
+    // Name for Name-01, whose texture files the numbered models of that name share; null for a stem that does not end in a dash and digits.
+    public static string? SharedStemOf(string stem)
+    {
+        int dash = stem.LastIndexOf('-');
+        return dash > 0 && dash < stem.Length - 1 && stem.AsSpan(dash + 1).IndexOfAnyExceptInRange('0', '9') < 0 ? stem[..dash] : null;
+    }
+
     public byte[] Read(string path)
     {
         byte[] data = PackedFiles.IsNested(path) ? _packs.Read(path) : File.ReadAllBytes(path);
@@ -80,6 +88,9 @@ public sealed class RomfsFiles : IDisposable
         string? table = Files("Shader", "ExternalBinaryString.bfres*").FirstOrDefault();
         return table is null ? [] : BfresFile.Read(Read(table)).NamesByHash();
     }
+
+    private IEnumerable<string> TextureFilesNamed(string stem) =>
+        Files("Model", stem + ".Tex*.sbfres").Concat(PackedModels().Where(path => Path.GetFileName(path).StartsWith(stem + ".Tex", StringComparison.Ordinal))).Where(path => StemOf(path) == stem).Order(StringComparer.Ordinal);
 
     // The shader archives are the game's own: a layer never replaces them.
     private IEnumerable<string> PackedShaders() => PackedEntries("Pack/Bootup_Graphics.pack", "Shader/", ".sbfsha", layered: false);

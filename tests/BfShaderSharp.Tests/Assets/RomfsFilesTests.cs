@@ -50,6 +50,26 @@ public sealed class RomfsFilesTests : IDisposable
     }
 
     [Fact]
+    public void ANumberedModelHasItsOwnTextureFilesAndThenThoseOfItsNameWithoutTheNumber()
+    {
+        foreach (string file in new[] { "House.Tex.sbfres", "House.Tex2.sbfres", "House-01.Tex.sbfres", "House_Far.Tex.sbfres" })
+            File.WriteAllBytes(Path.Combine(_root, "Model", file), [1]);
+        using RomfsFiles romfs = new(_root);
+        Assert.Equal(["House-01.Tex.sbfres", "House.Tex.sbfres", "House.Tex2.sbfres"], romfs.ModelTextureFiles("House-01").Select(Path.GetFileName));
+        Assert.Equal(["House.Tex.sbfres", "House.Tex2.sbfres"], romfs.ModelTextureFiles("House-14").Select(Path.GetFileName));
+        Assert.Equal(["House.Tex.sbfres", "House.Tex2.sbfres"], romfs.ModelTextureFiles("House").Select(Path.GetFileName));
+    }
+
+    [Theory]
+    [InlineData("House-01", "House")]
+    [InlineData("A-B-3", "A-B")]
+    [InlineData("House", null)]
+    [InlineData("House-A1", null)]
+    [InlineData("House-", null)]
+    [InlineData("-01", null)]
+    public void OnlyANameEndingInADashAndDigitsSharesTextureFiles(string stem, string? shared) => Assert.Equal(shared, RomfsFiles.SharedStemOf(stem));
+
+    [Fact]
     public void StemIsTheNameUpToTheFirstDot()
     {
         Assert.Equal("Land_A", RomfsFiles.StemOf("x/Model/Land_A.Land_A_01.bfres.zs"));

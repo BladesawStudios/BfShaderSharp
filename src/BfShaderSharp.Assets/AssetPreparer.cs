@@ -25,7 +25,7 @@ public static class AssetPreparer
         ModelFileImporter models = new(context);
         IReadOnlyList<string> files = romfs.ModelFiles(options.ModelPatterns);
         Parallel.ForEach(files, parallel, models.Import);
-        int embedded = files.Select(RomfsFiles.StemOf).Distinct().SelectMany(romfs.ModelTextureFiles).Sum(texture => TextureImporter.ImportEmbedded(context, romfs.Read(texture), texture));
+        int embedded = files.Select(RomfsFiles.StemOf).Distinct().SelectMany(romfs.ModelTextureFiles).Distinct().Sum(texture => TextureImporter.ImportEmbedded(context, romfs.Read(texture), texture));
         modelsDone?.Invoke(context.Programs);
         (int textures, List<string> missing) = ImportTextures(context, options, parallel);
         pack.Finish();
