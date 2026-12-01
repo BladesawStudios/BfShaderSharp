@@ -47,9 +47,9 @@ public sealed class RomfsFiles : IDisposable
     public IReadOnlyList<string> ShaderFiles() => [.. Files("Shader", "*.bfsha*", layered: false).Concat(PackedShaders()).Order(StringComparer.Ordinal)];
 
     // The files of a model's own textures: a Breath of the Wild model keeps them as BNTX files inside its Tex.sbfres, Tex1.sbfres and so on, loose in the Model folder or inside the pack that holds the model.
-    // A model whose name ends in a number also has the files of the name without it, after any of its own.
+    // A model whose name ends in a number also has the files of the name without it, after any of its own, and a numbered character face those its faces share.
     public IReadOnlyList<string> ModelTextureFiles(string stem) =>
-        [.. TextureFilesNamed(stem).Concat(SharedStemOf(stem) is { } shared ? TextureFilesNamed(shared) : [])];
+        [.. new[] { stem, SharedStemOf(stem) }.OfType<string>().Concat(FaceStemsOf(stem)).SelectMany(TextureFilesNamed)];
 
     // The files a game keeps a model's animations in, beside the model's own: Stem.anim files and the files of the stem Stem_Animation.
     public IReadOnlyList<string> AnimationFiles(string stem) =>
@@ -76,6 +76,10 @@ public sealed class RomfsFiles : IDisposable
         int dash = stem.LastIndexOf('-');
         return dash > 0 && dash < stem.Length - 1 && stem.AsSpan(dash + 1).IndexOfAnyExceptInRange('0', '9') < 0 ? stem[..dash] : null;
     }
+
+    // UMii_Hylia_Face and UMii_Hylia_Face_Edit for UMii_Hylia_Face_M_020, whose eyes, brows and skin those hold; empty for any other stem.
+    private static IReadOnlyList<string> FaceStemsOf(string stem) =>
+        stem.Split('_') is ["UMii", var race, "Face", _, var number] && number.Length > 0 && number.All(char.IsAsciiDigit) ? [$"UMii_{race}_Face", $"UMii_{race}_Face_Edit"] : [];
 
     public byte[] Read(string path)
     {
