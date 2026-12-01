@@ -60,6 +60,18 @@ public sealed class RomfsFilesTests : IDisposable
         Assert.Equal(["House.Tex.sbfres", "House.Tex2.sbfres"], romfs.ModelTextureFiles("House").Select(Path.GetFileName));
     }
 
+    [Fact]
+    public void ANumberedFaceAlsoHasTheTextureFilesItsFacesShare()
+    {
+        foreach (string file in new[] { "UMii_Hylia_Face.Tex.sbfres", "UMii_Hylia_Face_Edit.Tex.sbfres", "UMii_Korogu_Face_M_001.Tex.sbfres" })
+            File.WriteAllBytes(Path.Combine(_root, "Model", file), [1]);
+        using RomfsFiles romfs = new(_root);
+        Assert.Equal(["UMii_Hylia_Face.Tex.sbfres", "UMii_Hylia_Face_Edit.Tex.sbfres"], romfs.ModelTextureFiles("UMii_Hylia_Face_M_020").Select(Path.GetFileName));
+        Assert.Equal(["UMii_Korogu_Face_M_001.Tex.sbfres"], romfs.ModelTextureFiles("UMii_Korogu_Face_M_001").Select(Path.GetFileName));
+        Assert.Equal(["UMii_Hylia_Face.Tex.sbfres"], romfs.ModelTextureFiles("UMii_Hylia_Face").Select(Path.GetFileName));
+        Assert.Empty(romfs.ModelTextureFiles("UMii_Hylia_Hair_M_001"));
+    }
+
     [Theory]
     [InlineData("House-01", "House")]
     [InlineData("A-B-3", "A-B")]
