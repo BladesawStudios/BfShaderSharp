@@ -30,10 +30,12 @@ public static class ModelAssetPreparer
         byte[] bytes = model.ToArray();
         models.Import(name, name, () => bytes);
         modelsDone?.Invoke(context.Programs);
-        int textures = options.Textures == TextureSelection.None ? 0 : ImportTextures(context, bytes, textureFiles);
         // A Breath of the Wild model keeps its textures in the Tex files of its stem in the romfs, which a model file the dump does not name has no way to point at.
+        // They are read first, so that a texture given or embedded under the same name takes the place of theirs.
+        int textures = 0;
         if (options.Textures != TextureSelection.None && textureStem is not null)
             textures += romfs.ModelTextureFiles(textureStem).Sum(texture => TextureImporter.ImportEmbedded(context, romfs.Read(texture), texture));
+        if (options.Textures != TextureSelection.None) textures += ImportTextures(context, bytes, textureFiles);
         if (options.Textures != TextureSelection.None) UseAnimationTextures(context, textureStem ?? name);
         (int fromRomfs, List<string> missing) = options.Textures == TextureSelection.None ? (0, []) : AssetPreparer.ImportTextures(context, options with { Textures = TextureSelection.Used }, new ParallelOptions { MaxDegreeOfParallelism = options.Parallelism > 0 ? options.Parallelism : Environment.ProcessorCount });
         pack.Finish();
