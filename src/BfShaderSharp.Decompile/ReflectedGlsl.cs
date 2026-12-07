@@ -38,7 +38,34 @@ public static partial class ReflectedGlsl
         for (int i = 0; i < floats.Length; i++) floats[i] = BitConverter.ToSingle(constants[(i * 4)..]);
         string text = Lines(glsl, line => InlineConstants(line, floats));
         text = FixBindings(text);
+        text = DeclareIndexedConstants(text, constants);
         return reflection is { } named ? RenameSymbols(text, named) : text;
+    }
+
+    // A read at a computed index cannot be inlined, and the constant block it read has been dropped; it reads a constant array of the same data.
+    private static string DeclareIndexedConstants(string text, ReadOnlySpan<byte> constants)
+    {
+        if (constants.Length < 4) return text;
+        foreach (string stage in (ReadOnlySpan<string>)["vp", "fp"])
+        {
+            if (!text.Contains($"{stage}_c1.data[", StringComparison.Ordinal)) continue;
+            StringBuilder values = new();
+            int count = (constants.Length + 15) / 16;
+            for (int i = 0; i < count * 4; i++)
+            {
+                uint bits = i * 4 + 4 <= constants.Length ? BitConverter.ToUInt32(constants[(i * 4)..]) : 0u;
+                if (i % 4 == 0) values.Append(i == 0 ? "vec4(" : "), vec4(");
+                else values.Append(", ");
+                values.Append(CultureInfo.InvariantCulture, $"uintBitsToFloat(0x{bits:X8}u)");
+            }
+
+            string declaration = $"const vec4 {stage}_c1_data[{count}] = vec4[]({values}));\n";
+            int main = text.IndexOf("\nlayout", StringComparison.Ordinal);
+            if (main < 0) continue;
+            text = text.Insert(main + 1, declaration).Replace($"{stage}_c1.data[", $"{stage}_c1_data[", StringComparison.Ordinal);
+        }
+
+        return text;
     }
 
     private static string Lines(string text, Func<string, string> each)
