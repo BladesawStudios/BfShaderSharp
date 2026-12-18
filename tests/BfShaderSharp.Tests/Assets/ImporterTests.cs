@@ -150,6 +150,25 @@ public sealed class ImporterTests : IDisposable
     }
 
     [Fact]
+    public void AParameterTheFileNamesByHashIsStoredByTheNameTheStringTableGives()
+    {
+        // As the reader gives it: the hash's hex text for a name, and the hash beside it.
+        const ulong Hash = 0x4DC9EB83FCC0C7BB;
+        _context = new AssetContext(_writer, _romfs, new ShaderArchiveSet(), new Dictionary<ulong, string> { [Hash] = "p_tex_srt0" });
+        ResFile file = new();
+        MaterialAnim face = new() { Name = "Face", FrameCount = 5 };
+        MaterialAnimItem item = new() { Name = "Mt_Eyeball_L" };
+        item.ParamAnimInfos.Add(new ParamAnimInfo { Name = $"0x{Hash:X16}", NameHash = Hash, FloatCurveCount = 1 });
+        face.Items.Add(item);
+        file.TexSrtAnims.Add("Face", face);
+        AnimationImporter.Import(_context, "Sonia", file);
+        _writer.Finish();
+        _stream.Dispose();
+        using AssetPack pack = AssetPack.Open(_pack);
+        Assert.Equal("p_tex_srt0", pack.MaterialAnim("Sonia/Face")!.Items[0].Params[0].Name);
+    }
+
+    [Fact]
     public void TheTexturesAPatternChoosesFromAreWanted()
     {
         ResFile file = new();

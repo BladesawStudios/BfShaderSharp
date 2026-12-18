@@ -82,7 +82,10 @@ public static class AnimationImporter
         new(curve.Flags, curve.AnimDataOffset, curve.StartFrame, curve.EndFrame, curve.Scale, curve.Offset, curve.Delta, curve.CompressedHeaderWord,
             curve.Frames, curve.Keys, curve.IntKeys, [.. curve.BoolKeys.Select(b => (byte)(b ? 1 : 0))], curve.CompressedKeyData);
 
-    // A name the file left out is named by its hash, which the game's string table may know.
+    // A name the file left out is named by its hash, which the game's string table may know. The reader gives such a name as its hex text
+    // with the hash beside it, so the table is asked whenever there is a hash: the game binds a face animation's eye offsets to the
+    // material's p_tex_srt0 by that name.
     private static string Name(AssetContext context, string name, ulong hash) =>
-        name != "" || hash == 0 ? name : context.Names.TryGetValue(hash, out string? resolved) ? resolved : $"0x{hash.ToString("x16", CultureInfo.InvariantCulture)}";
+        hash != 0 && context.Names.TryGetValue(hash, out string? resolved) ? resolved
+        : name != "" || hash == 0 ? name : $"0x{hash.ToString("x16", CultureInfo.InvariantCulture)}";
 }
