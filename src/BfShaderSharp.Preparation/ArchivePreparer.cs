@@ -32,4 +32,26 @@ public static class ArchivePreparer
         PreparedWriter.Write(output, models, blobs);
         return new PreparationResult(models.Count, models.Sum(m => m.Programs.Count), preparer.StageCount, stages.Decompiled, [.. preparer.Failures]);
     }
+
+    /// <summary>Prepares only the stages the wanted programs use, into a stages file read with a tables file of the same archive.</summary>
+    /// <remarks>
+    /// The tables file is what <see cref="Prepare"/> writes when no program is wanted: every table of the archive, which is the same whatever is wanted and most of a
+    /// prepared file's size. It is made once, and each set of programs adds a file the size of its own stages.
+    /// </remarks>
+    public static PreparationResult PrepareStages(BfshaFile archive, Stream output, string tablesName, IReadOnlyDictionary<string, IReadOnlySet<int>> wanted, int compressionQuality = 5, int parallelism = 0, StageText text = StageText.Raw, string? stageCache = null)
+    {
+        BlobPool blobs = new(compressionQuality);
+        StageCompiler stages = new(blobs, text, stageCache);
+        ModelPreparer preparer = new(stages, blobs, parallelism > 0 ? parallelism : Environment.ProcessorCount);
+        List<IReadOnlyList<(int Variation, int[] Stages)>> models = [];
+        int programs = 0;
+        foreach (ShaderModel model in archive.Models())
+        {
+            programs += model.ProgramCount;
+            models.Add(wanted.TryGetValue(model.Name, out IReadOnlySet<int>? used) ? preparer.Listed(model, used) : []);
+        }
+
+        PreparedWriter.WriteStages(output, tablesName, models, blobs);
+        return new PreparationResult(models.Count, programs, preparer.StageCount, stages.Decompiled, [.. preparer.Failures]);
+    }
 }

@@ -34,7 +34,7 @@ public sealed class AssetContext(PackWriter pack, RomfsFiles romfs, ShaderArchiv
 
     public int LinearLevel { get; } = linearLevel;
 
-    public ProgramUse Programs { get; } = new();
+    public ProgramUse Programs { get; } = new() { Shaders = shaders };
 
     // The draw passes whose programs are chosen for every shape of an imported model; none by default.
     public IReadOnlyList<string> AssignTypes { get; } = assignTypes ?? [];

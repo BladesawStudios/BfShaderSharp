@@ -27,12 +27,57 @@ public static class PreparedWriter
         strings.Write(sink);
         sink.Align(8);
         long blobTable = sink.Length;
-        int blobCount = blobs.Count;
-        long dataStart = (blobTable + 8 + (long)blobCount * PreparedLayout.BlobEntrySize + 7) / 8 * 8;
-        sink.U32((uint)blobCount);
+        long dataStart = WriteBlobTable(sink, blobs, stored, out long end);
+        PatchHeader(sink, models.Count, modelTable, stringTable, blobTable, dataStart, end);
+        output.Write(sink.Written);
+        WriteBlobs(output, blobs, stored);
+    }
+
+    /// <summary>Writes a stages file: only the stages of some variations, to be read with a tables file of the same archive.</summary>
+    /// <param name="output">Where the file is written.</param>
+    /// <param name="tablesName">The file name of the tables file, a prepared file of the same archive holding all else.</param>
+    /// <param name="models">For each model of the tables file, in its order, the variations that have stages and their blobs' numbers in <paramref name="blobs"/>, one for each stage.</param>
+    /// <param name="blobs">The stages' blobs.</param>
+    public static void WriteStages(Stream output, string tablesName, IReadOnlyList<IReadOnlyList<(int Variation, int[] Stages)>> models, BlobPool blobs)
+    {
+        ByteSink sink = new();
+        sink.Bytes(new byte[PreparedLayout.HeaderSize]);
+        int[] position = blobs.CanonicalOrder(out int[] stored);
+        sink.Align(8);
+        long lists = sink.Length;
+        foreach (var model in models)
+        {
+            sink.U32((uint)model.Count);
+            foreach ((int variation, int[] stages) in model.OrderBy(v => v.Variation))
+            {
+                if (stages.Length != PreparedLayout.StageCount) throw new ArgumentException("A variation must name one blob for each of the eight stages", nameof(models));
+                sink.U32((uint)variation);
+                foreach (int blob in stages) sink.I32(blob < 0 ? PreparedLayout.NoBlob : position[blob]);
+            }
+        }
+
+        sink.Align(8);
+        long name = sink.Length;
+        byte[] encoded = System.Text.Encoding.UTF8.GetBytes(tablesName);
+        sink.U32((uint)encoded.Length);
+        sink.Bytes(encoded);
+        sink.Align(8);
+        long blobTable = sink.Length;
+        long dataStart = WriteBlobTable(sink, blobs, stored, out long end);
+        PatchHeader(sink, models.Count, lists, name, blobTable, dataStart, end);
+        sink.PatchU32(4, PreparedLayout.StagesVersion);
+        output.Write(sink.Written);
+        WriteBlobs(output, blobs, stored);
+    }
+
+    private static long WriteBlobTable(ByteSink sink, BlobPool blobs, int[] stored, out long end)
+    {
+        int count = blobs.Count;
+        long dataStart = (sink.Length + 8 + (long)count * PreparedLayout.BlobEntrySize + 7) / 8 * 8;
+        sink.U32((uint)count);
         sink.U32(0);
         long offset = dataStart;
-        for (int i = 0; i < blobCount; i++)
+        for (int i = 0; i < count; i++)
         {
             var (compressed, rawSize) = blobs[stored[i]];
             sink.U64((ulong)offset);
@@ -42,12 +87,16 @@ public static class PreparedWriter
         }
 
         sink.Align(8);
-        PatchHeader(sink, models.Count, modelTable, stringTable, blobTable, dataStart, offset);
-        output.Write(sink.Written);
+        end = offset;
+        return dataStart;
+    }
+
+    private static void WriteBlobs(Stream output, BlobPool blobs, int[] stored)
+    {
         byte[] padding = new byte[8];
-        for (int i = 0; i < blobCount; i++)
+        foreach (int number in stored)
         {
-            byte[] compressed = blobs[stored[i]].Compressed;
+            byte[] compressed = blobs[number].Compressed;
             output.Write(compressed);
             output.Write(padding, 0, (8 - compressed.Length % 8) % 8);
         }

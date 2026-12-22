@@ -11,6 +11,13 @@ internal static class PreparedLayout
 {
     internal const uint Magic = 0x50534642; // "BFSP"
     internal const uint Version = 2;
+
+    // A stages file holds only the stages some programs use; everything else is in a tables file (an ordinary prepared file) that it names.
+    // Header: magic, version, model count, flags, then u64 stage lists, tables file name, blob table, blob data, file size.
+    // Stage lists: for each model of the tables file, in its order, a count and then that many of a variation number and its eight blob numbers, counted within this file.
+    // Tables file name: a length and that many UTF-8 bytes.
+    internal const uint StagesVersion = 3;
+    internal const int StageListEntrySize = 4 + StageCount * 4;
     internal const int StageCount = 8;
     internal const int NoBlob = -1;
 

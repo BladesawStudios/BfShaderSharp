@@ -15,9 +15,11 @@ public sealed class PreparedModel
     private readonly PreparedArchive _archive;
     private readonly ByteView _view;
     private readonly long _at;
+    private readonly int _index;
 
-    internal PreparedModel(PreparedArchive archive, ByteView view, long at)
+    internal PreparedModel(PreparedArchive archive, ByteView view, long at, int index)
     {
+        _index = index;
         _archive = archive;
         _view = view;
         _at = at;
@@ -55,7 +57,7 @@ public sealed class PreparedModel
     public int StageBlob(int variation, ShaderStage stage)
     {
         if ((uint)variation >= (uint)VariationCount) throw new ArgumentOutOfRangeException(nameof(variation));
-        return _view.I32(Table(2) + (long)variation * PreparedLayout.VariationSize + (long)stage * 4);
+        return _archive.ListedStage(_index, variation, (int)stage) ?? _view.I32(Table(2) + (long)variation * PreparedLayout.VariationSize + (long)stage * 4);
     }
 
     public string? Glsl(int program, ShaderStage stage)
