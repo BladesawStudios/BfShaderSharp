@@ -5,6 +5,8 @@ using BfShaderSharp.Pack.Records;
 using TxtgSharp;
 using ZsDicSharp;
 
+using System.Collections.Concurrent;
+
 namespace BfShaderSharp.Assets;
 
 /// <summary>Stores a Tears of the Kingdom TexToGo (.txtg) texture as one linear texture entry named by its file.</summary>
@@ -15,9 +17,24 @@ namespace BfShaderSharp.Assets;
 /// </remarks>
 public static class TxtgImporter
 {
+    // Textures converted so far in this process. Models share most of theirs, and each one's pack stores its own copy, so a batch unswizzled and recompressed
+    // the same files over and over.
+    private static readonly ConcurrentDictionary<(string, long, long, int), (byte[] Frame, int Raw, byte[] Record)> Converted = new();
+    private static long _convertedBytes;
+    private const long ConvertedLimit = 512L << 20;
+
     public static int Import(AssetContext context, string path)
     {
-        TxtgFile file = TxtgFile.FromBytes(File.ReadAllBytes(path));
+        FileInfo info = new(path);
+        var identity = (path, info.Length, info.LastWriteTimeUtc.Ticks, context.LinearLevel);
+        if (Converted.TryGetValue(identity, out var known))
+        {
+            context.Pack.AddFrame(known.Frame, known.Raw, 0);
+            return Enter(context, path, known.Record);
+        }
+
+        TxtgFile file
+ = TxtgFile.FromBytes(File.ReadAllBytes(path));
         List<uint> sizes = [];
         using MemoryStream levels = new();
         for (int layer = 0; layer < file.LayerCount; layer++)
@@ -35,7 +52,14 @@ public static class TxtgImporter
         TextureRecord record = new(key, 0, SurfaceFormatOf(file, path), file.Width, file.Height, 1, file.LayerCount, file.MipCount, TextureStorage.Linear, sizes, ChannelsOf(file));
         RecordWriter writer = new();
         record.Write(writer);
-        BlobKey recordKey = context.Pack.Add(writer.ToArray(), BlobCodec.Raw);
+        byte[] written = writer.ToArray();
+        if (Interlocked.Add(ref _convertedBytes, frame.Length) <= ConvertedLimit) Converted[identity] = (frame, (int)levels.Length, written);
+        return Enter(context, path, written);
+    }
+
+    private static int Enter(AssetContext context, string path, byte[] record)
+    {
+        BlobKey recordKey = context.Pack.Add(record, BlobCodec.Raw);
         string name = Path.GetFileNameWithoutExtension(path);
         context.TextureRecords[name] = recordKey;
         context.Pack.AddEntry(PackEntryKind.Texture, name, recordKey);

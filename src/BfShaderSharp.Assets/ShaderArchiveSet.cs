@@ -25,10 +25,21 @@ public sealed class ShaderArchiveSet
     /// <summary>A set with no archives, for preparations that select no programs.</summary>
     public static ShaderArchiveSet Empty => new();
 
+    // The sets loaded so far, by what they were read from. A set only reads once built, so every model prepared in this process shares it: reading, parsing and
+    // hashing the game's archives is most of a second and hundreds of megabytes, and was done again for each model, by every job at once.
+    private static readonly ConcurrentDictionary<string, Lazy<ShaderArchiveSet>> Loaded = new(StringComparer.OrdinalIgnoreCase);
+
     public static ShaderArchiveSet Load(RomfsFiles romfs, IReadOnlyDictionary<ulong, string> names)
     {
+        List<string> paths = [.. romfs.ShaderFiles()];
+        string key = string.Join('|', paths.Select(path => romfs.Stamp(path))) + "|" + names.Count;
+        return Loaded.GetOrAdd(key, _ => new Lazy<ShaderArchiveSet>(() => Read(romfs, paths, names))).Value;
+    }
+
+    private static ShaderArchiveSet Read(RomfsFiles romfs, IReadOnlyList<string> paths, IReadOnlyDictionary<ulong, string> names)
+    {
         ShaderArchiveSet set = new();
-        foreach (string path in romfs.ShaderFiles())
+        foreach (string path in paths)
         {
             byte[] bytes = romfs.Read(path);
             BfshaFile archive = BfshaFile.Read(bytes);

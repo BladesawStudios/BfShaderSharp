@@ -81,6 +81,14 @@ public sealed class RomfsFiles : IDisposable
     private static IReadOnlyList<string> FaceStemsOf(string stem) =>
         stem.Split('_') is ["UMii", var race, "Face", _, var number] && number.Length > 0 && number.All(char.IsAsciiDigit) ? [$"UMii_{race}_Face", $"UMii_{race}_Face_Edit"] : [];
 
+    // What tells a file from a later version of itself: its path, size and time, those of the pack for a file inside one.
+    public string Stamp(string path)
+    {
+        string file = PackedFiles.IsNested(path) ? PackedFiles.Split(path).Pack : path;
+        FileInfo info = new(Path.IsPathRooted(file) ? file : Resolve(file) ?? Path.Combine(Root, file));
+        return info.Exists ? $"{path}:{info.Length}:{info.LastWriteTimeUtc.Ticks}" : path;
+    }
+
     public byte[] Read(string path)
     {
         byte[] data = PackedFiles.IsNested(path) ? _packs.Read(path) : File.ReadAllBytes(path);
