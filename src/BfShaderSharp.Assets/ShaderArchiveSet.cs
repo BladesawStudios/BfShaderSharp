@@ -17,6 +17,7 @@ public sealed class ShaderArchiveSet
 {
     private readonly Dictionary<string, MaterialShaderSelector> _selectors = [];
     private readonly Dictionary<string, BfshaFile> _archives = [];
+    private readonly Dictionary<string, string> _paths = [];
     private readonly ConcurrentDictionary<(string, string), MaterialBlockLayout?> _layouts = new();
     private readonly List<(string Name, BlobKey Source)> _sources = [];
 
@@ -44,12 +45,16 @@ public sealed class ShaderArchiveSet
             byte[] bytes = romfs.Read(path);
             BfshaFile archive = BfshaFile.Read(bytes);
             set._archives[archive.Name] = archive;
+            set._paths[archive.Name] = path;
             set._selectors[archive.Name] = MaterialShaderSelector.For(archive, names);
             set._sources.Add((archive.Name, BlobKey.Of(bytes)));
         }
 
         return set;
     }
+
+    /// <summary>The archive of that name, already read, and the file it was read from, so a caller that prepares its programs does not read it again.</summary>
+    public (BfshaFile Archive, string Path)? Find(string name) => _archives.TryGetValue(name, out BfshaFile? archive) ? (archive, _paths[name]) : null;
 
     public int Select(Material material) => Select(material, null);
 

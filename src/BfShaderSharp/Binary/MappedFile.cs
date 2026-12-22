@@ -27,7 +27,9 @@ public sealed unsafe class MappedFile : MemoryManager<byte>
     {
         long length = new FileInfo(path).Length;
         if (length is 0 or > int.MaxValue) throw new IOException($"{path} cannot be mapped: {length} bytes");
-        MemoryMappedFile file = MemoryMappedFile.CreateFromFile(path, FileMode.Open, null, 0, MemoryMappedFileAccess.Read);
+        // Deleting stays allowed: one file can be linked into many folders, and replacing one of those folders must not fail because another is being read.
+        FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1);
+        MemoryMappedFile file = MemoryMappedFile.CreateFromFile(stream, null, 0, MemoryMappedFileAccess.Read, HandleInheritability.None, leaveOpen: false);
         MemoryMappedViewAccessor view = file.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read);
         byte* pointer = null;
         view.SafeMemoryMappedViewHandle.AcquirePointer(ref pointer);

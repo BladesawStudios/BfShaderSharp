@@ -109,4 +109,55 @@ public class PreparedRoundTripTests
             File.Delete(path);
         }
     }
+
+    // A tables file holds the model with no stages; the stages file lists those of variation 0.
+    private static (byte[] Tables, byte[] Stages) BuildSplit()
+    {
+        BlobPool shared = new(quality: 4);
+        int defaults = shared.Add([1, 2, 3, 4]);
+        PreparedModelData model = new("model", [], Rows(0, 1), 1, [], [],
+            [new PreparedBlock("gsys_material", 2, 1, 16, [], defaults)],
+            [[-1, -1, -1, -1, -1, -1, -1, -1], [-1, -1, -1, -1, -1, -1, -1, -1]],
+            [new PreparedProgramData(0, [new PreparedBinding(1, -1)]), new PreparedProgramData(1, [new PreparedBinding(2, -1)])]);
+        using MemoryStream tables = new();
+        PreparedWriter.Write(tables, [model], shared);
+
+        BlobPool own = new(quality: 4);
+        int vertex = own.Add(Encoding.UTF8.GetBytes("void main() { /* vertex */ }"));
+        using MemoryStream stages = new();
+        PreparedWriter.WriteStages(stages, "model.tables", [[(0, [vertex, -1, -1, -1, -1, -1, -1, -1])]], own);
+        return (tables.ToArray(), stages.ToArray());
+    }
+
+    [Fact]
+    public void ReadsAStagesFileThroughItsTablesFile()
+    {
+        var (tables, stages) = BuildSplit();
+        PreparedArchive archive = PreparedArchive.Read(stages, PreparedArchive.Read(tables));
+        PreparedModel model = archive.Model("model")!;
+        Assert.Equal("void main() { /* vertex */ }", model.Glsl(0, ShaderStage.Vertex));
+        Assert.Null(model.Glsl(0, ShaderStage.Fragment));
+        Assert.Null(model.Glsl(1, ShaderStage.Vertex));
+        Assert.Equal(new PreparedBinding(2, -1), model.Program(1).UniformBlock(0));
+        Assert.Equal([1, 2, 3, 4], archive.Blob(model.Blocks()[0].DefaultBuffer));
+        Assert.Throws<BfShaderFormatException>(() => PreparedArchive.Read(stages));
+    }
+
+    // One stages file is linked into many models' folders, so any one name of it can be removed while another is being read.
+    [Fact]
+    public void FindsTheTablesFileInTheSharedFolderAndCanBeDeletedWhileOpen()
+    {
+        var (tables, stages) = BuildSplit();
+        string root = Directory.CreateTempSubdirectory().FullName;
+        Directory.CreateDirectory(Path.Combine(root, "shared"));
+        Directory.CreateDirectory(Path.Combine(root, "model.shaders"));
+        File.WriteAllBytes(Path.Combine(root, "shared", "model.tables"), tables);
+        string path = Path.Combine(root, "model.shaders", "material.bfsp");
+        File.WriteAllBytes(path, stages);
+        using (PreparedArchive archive = PreparedArchive.Open(path))
+        {
+            File.Delete(path);
+            Assert.Equal("void main() { /* vertex */ }", archive.Model("model")!.Glsl(0, ShaderStage.Vertex));
+        }
+    }
 }

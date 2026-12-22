@@ -33,6 +33,17 @@ internal sealed class ModelPreparer(StageCompiler stages, BlobPool blobs, int pa
         return new PreparedModelData(model.Name, model.Options(), model.KeyRows, model.RowWords, Samplers(model), Attributes(model), Blocks(model), variations, programs);
     }
 
+    // The stages of the variations the wanted programs use, and nothing else of the model.
+    internal IReadOnlyList<(int Variation, int[] Stages)> Listed(ShaderModel model, IReadOnlySet<int> wanted)
+    {
+        BnshFile bnsh = model.Bnsh;
+        int[] variations = [.. wanted.Where(p => (uint)p < (uint)model.ProgramCount).Select(p => model.Program(p).VariationIndex).Where(v => (uint)v < (uint)bnsh.VariationCount).Distinct().Order()];
+        var listed = new (int Variation, int[] Stages)[variations.Length];
+        Parallel.For(0, variations.Length, new ParallelOptions { MaxDegreeOfParallelism = parallelism }, i =>
+            listed[i] = (variations[i], Stages(model.Name, variations[i], bnsh.Variation(variations[i]))));
+        return listed;
+    }
+
     // Every program's variation and bindings, which are the same whichever stages are wanted.
     internal static List<PreparedProgramData> Table(ShaderModel model)
     {

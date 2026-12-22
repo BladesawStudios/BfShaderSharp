@@ -13,6 +13,12 @@ public sealed class ProgramUse
 
     public int Count => _programs.Values.Sum(p => p.Count);
 
+    /// <summary>The names of the archives the materials run programs of.</summary>
+    public IReadOnlyList<string> Archives => [.. _programs.Keys.Select(k => k.Archive).Distinct().Order(StringComparer.Ordinal)];
+
+    /// <summary>The set the programs were chosen from.</summary>
+    public ShaderArchiveSet Shaders { get; internal init; } = ShaderArchiveSet.Empty;
+
     public void Add(string archive, string model, int program)
     {
         if (program >= 0) _programs.GetOrAdd((archive, model), _ => new ConcurrentDictionary<int, byte>()).TryAdd(program, 0);
