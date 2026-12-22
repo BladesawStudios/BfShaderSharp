@@ -7,7 +7,6 @@
     <Description>Prepares the models, materials and textures of a game's romfs into one deduplicated asset pack.</Description>
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
-    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
   <ItemGroup>
