@@ -19,18 +19,13 @@ internal sealed class ModelPreparer(StageCompiler stages, BlobPool blobs, int pa
 
     internal int StageCount;
 
-    internal PreparedModelData Prepare(ShaderModel model, IReadOnlySet<int>? wanted = null)
+    internal PreparedModelData Prepare(ShaderModel model, List<PreparedProgramData> programs, IReadOnlySet<int>? wanted = null)
     {
         BnshFile bnsh = model.Bnsh;
-        var programs = new List<PreparedProgramData>(model.ProgramCount);
+        
         bool[] used = new bool[bnsh.VariationCount];
-        for (int i = 0; i < model.ProgramCount; i++)
-        {
-            ShaderProgram record = model.Program(i);
-            if ((uint)record.VariationIndex >= (uint)used.Length) throw new BfShaderFormatException($"Program {i} names variation {record.VariationIndex} of {used.Length}");
-            if (wanted is null || wanted.Contains(i)) used[record.VariationIndex] = true;
-            programs.Add(new PreparedProgramData(record.VariationIndex, Bindings(model, record)));
-        }
+        for (int i = 0; i < programs.Count; i++)
+            if (wanted is null || wanted.Contains(i)) used[model.Program(i).VariationIndex] = true;
 
         int[][] variations = new int[used.Length][];
         Parallel.For(0, used.Length, new ParallelOptions { MaxDegreeOfParallelism = parallelism }, v =>
@@ -38,7 +33,23 @@ internal sealed class ModelPreparer(StageCompiler stages, BlobPool blobs, int pa
         return new PreparedModelData(model.Name, model.Options(), model.KeyRows, model.RowWords, Samplers(model), Attributes(model), Blocks(model), variations, programs);
     }
 
-    private static int[] EmptyVariation() => Enumerable.Repeat(BlobPool.None, Enum.GetValues<ShaderStage>().Length).ToArray();
+    // Every program's variation and bindings, which are the same whichever stages are wanted.
+    internal static List<PreparedProgramData> Table(ShaderModel model)
+    {
+        int variations = model.Bnsh.VariationCount;
+        var programs = new List<PreparedProgramData>(model.ProgramCount);
+        for (int i = 0; i < model.ProgramCount; i++)
+        {
+            ShaderProgram record = model.Program(i);
+            if ((uint)record.VariationIndex >= (uint)variations) throw new BfShaderFormatException($"Program {i} names variation {record.VariationIndex} of {variations}");
+            programs.Add(new PreparedProgramData(record.VariationIndex, Bindings(model, record)));
+        }
+
+        return programs;
+    }
+
+    private static int[] EmptyVariation()
+ => Enumerable.Repeat(BlobPool.None, Enum.GetValues<ShaderStage>().Length).ToArray();
 
     private int[] Stages(string model, int variation, BnshVariation entry)
     {

@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using BfShaderSharp.Bfsha;
 using BfShaderSharp.Prepared;
 
@@ -11,6 +13,10 @@ namespace BfShaderSharp.Preparation;
 /// </remarks>
 public static class ArchivePreparer
 {
+    // Each model's program table, kept for as long as the archive it was read from is. A material model has tens of thousands of programs, and a caller preparing a
+    // few stages of it for one mesh after another built the same table each time.
+    private static readonly ConditionalWeakTable<BfshaFile, ConcurrentDictionary<string, List<PreparedProgramData>>> Tables = new();
+
     public static PreparationResult Prepare(BfshaFile archive, Stream output, int compressionQuality = 5, int parallelism = 0, IProgress<string>? progress = null, IReadOnlyDictionary<string, IReadOnlySet<int>>? wanted = null, StageText text = StageText.Raw, string? stageCache = null)
     {
         BlobPool blobs = new(compressionQuality);
@@ -20,7 +26,7 @@ public static class ArchivePreparer
         foreach (ShaderModel model in archive.Models())
         {
             progress?.Report(model.Name);
-            models.Add(preparer.Prepare(model, wanted is null ? null : wanted.GetValueOrDefault(model.Name) ?? new HashSet<int>()));
+            models.Add(preparer.Prepare(model, Tables.GetOrCreateValue(archive).GetOrAdd(model.Name, _ => ModelPreparer.Table(model)), wanted is null ? null : wanted.GetValueOrDefault(model.Name) ?? new HashSet<int>()));
         }
 
         PreparedWriter.Write(output, models, blobs);

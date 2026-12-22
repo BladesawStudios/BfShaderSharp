@@ -13,7 +13,7 @@ namespace BfShaderSharp.Pack;
 /// entries are written in key and name order, so what a pack holds does not depend on the thread count, though the data
 /// is laid out in arrival order. <see cref="Finish"/> writes the tables and the header and must be called last, once.
 /// </remarks>
-public sealed class PackWriter(Stream output, int quality = 4)
+public sealed class PackWriter(Stream output, int quality = 4, string? sharedFolder = null)
 {
     private readonly Dictionary<BlobKey, Row> _rows = [];
     private readonly List<PackEntry> _entries = [];
@@ -102,6 +102,13 @@ public sealed class PackWriter(Stream output, int quality = 4)
         lock (_gate)
         {
             if (_rows.ContainsKey(key)) return key;
+            if (sharedFolder is not null && codec == BlobCodec.ZstdFrame && stored.Length >= SharedBlobs.From)
+            {
+                SharedBlobs.Keep(sharedFolder, key, stored);
+                _rows[key] = new Row(SharedBlobs.Offset, stored.Length, rawSize, codec, dictionary);
+                return key;
+            }
+
             _rows[key] = new Row(_position, stored.Length, rawSize, codec, dictionary);
             output.Write(stored);
             _position += stored.Length;
