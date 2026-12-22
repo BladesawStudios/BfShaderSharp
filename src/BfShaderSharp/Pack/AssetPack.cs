@@ -55,7 +55,7 @@ public sealed class AssetPack : IDisposable
             long entryTable = BinaryPrimitives.ReadInt64LittleEndian(header.AsSpan(0x18));
             Dictionary<BlobKey, BlobRow> blobs = ReadBlobs(file, length, blobTable, blobCount, entryTable);
             byte[] entries = Read(file, entryTable, checked((int)(length - entryTable)), length);
-            return new AssetPack(file, length, blobs, ReadEntries(entries, entryCount, entryTable));
+            return new AssetPack(file, length, blobs, ReadEntries(entries, entryCount, entryTable)) { _shared = SharedBlobs.FolderBeside(path) };
         }
         catch
         {
@@ -65,6 +65,14 @@ public sealed class AssetPack : IDisposable
     }
 
     public void Dispose() => _file.Dispose();
+
+    private string _shared = "";
+
+    private byte[] Shared(BlobKey key, int size)
+    {
+        byte[] bytes = File.ReadAllBytes(SharedBlobs.FileOf(_shared, key));
+        return bytes.Length == size ? bytes : throw new BfShaderFormatException($"The shared blob {key} is not the size the pack expects");
+    }
 
     public PackEntry? Find(PackEntryKind kind, string name) => _byName.TryGetValue((kind, name), out PackEntry entry) ? entry : null;
 
@@ -76,7 +84,7 @@ public sealed class AssetPack : IDisposable
     public BlobData Blob(BlobKey key)
     {
         if (!_blobs.TryGetValue(key, out BlobRow row)) throw new BfShaderFormatException($"The pack has no blob {key}");
-        byte[] stored = Read(_file, row.Offset, row.Stored, _length);
+        byte[] stored = row.Offset == SharedBlobs.Offset ? Shared(key, row.Stored) : Read(_file, row.Offset, row.Stored, _length);
         switch (row.Codec)
         {
             case BlobCodec.Raw:
@@ -129,7 +137,7 @@ public sealed class AssetPack : IDisposable
             ReadOnlySpan<byte> row = rows.AsSpan(i * PackLayout.BlobRowSize, PackLayout.BlobRowSize);
             long offset = BinaryPrimitives.ReadInt64LittleEndian(row[16..]);
             int stored = BinaryPrimitives.ReadInt32LittleEndian(row[24..]);
-            if (offset < PackLayout.HeaderSize || stored < 0 || offset + stored > table) throw new BfShaderFormatException($"Blob {i} lies outside the data", table + (long)i * PackLayout.BlobRowSize);
+            if (offset != SharedBlobs.Offset && (offset < PackLayout.HeaderSize || offset + stored > table) || stored < 0) throw new BfShaderFormatException($"Blob {i} lies outside the data", table + (long)i * PackLayout.BlobRowSize);
             BlobKey key = new(BinaryPrimitives.ReadUInt64LittleEndian(row), BinaryPrimitives.ReadUInt64LittleEndian(row[8..]));
             blobs[key] = new BlobRow(offset, stored, BinaryPrimitives.ReadInt32LittleEndian(row[28..]), (BlobCodec)row[32], BinaryPrimitives.ReadUInt32LittleEndian(row[36..]));
         }
