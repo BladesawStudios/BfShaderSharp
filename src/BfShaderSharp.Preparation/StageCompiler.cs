@@ -59,17 +59,33 @@ internal sealed class StageCompiler(BlobPool blobs, StageText text = StageText.R
     // Bumped when the decompiler's output changes, so older cached text is not reused.
     private const int CacheFormat = 1;
 
-    private static void Keep(string? file, ReadOnlySpan<byte> bytes)
+    // Translations on their way to the folder, kept here until they are in it.
+    private static readonly ConcurrentDictionary<string, Lazy<byte[]>> InFlight = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<Task, byte> Writes = new();
+
+    // A process that ends waits for what it still has to write, for a few seconds at most: it is only a cache.
+    static StageCompiler() => AppDomain.CurrentDomain.ProcessExit += (_, _) => Task.WaitAll([.. Writes.Keys], TimeSpan.FromSeconds(5));
+
+    // Written off the compiling threads, which a scanner looking at each new file would otherwise hold up.
+    private static void KeepLater(string file, byte[] bytes)
     {
-        if (file is null) return;
+        Task write = new(() => Keep(file, bytes));
+        Writes[write] = 0;
+        write.ContinueWith(done => Writes.TryRemove(done, out _), TaskScheduler.Default);
+        write.Start(TaskScheduler.Default);
+    }
+
+    private static void Keep(string file, byte[] bytes)
+    {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            string temporary = file + "." + Environment.CurrentManagedThreadId + ".tmp";
-            File.WriteAllBytes(temporary, bytes.ToArray());
+            string temporary = file + "." + Environment.ProcessId + "." + Environment.CurrentManagedThreadId + ".tmp";
+            File.WriteAllBytes(temporary, bytes);
             File.Move(temporary, file, true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        finally { InFlight.TryRemove(file, out _); }
     }
 
     private (int Blob, string? Error) Translate(ShaderStageCode code, StageReflection? reflection)
@@ -81,23 +97,36 @@ internal sealed class StageCompiler(BlobPool blobs, StageText text = StageText.R
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
 
-        Interlocked.Increment(ref _decompiled);
         try
         {
-            if (text == StageText.Reflected)
+            if (file is null) return (blobs.Add(Text(code, reflection)), null);
+
+            // Two compilers that want one stage at once, each preparing for a different mesh, translate it once between them.
+            Lazy<byte[]> mine = new(() => Text(code, reflection));
+            Lazy<byte[]> translation = InFlight.GetOrAdd(file, mine);
+            byte[] bytes;
+            try { bytes = translation.Value; }
+            catch
             {
-                byte[] reflected = System.Text.Encoding.UTF8.GetBytes(ReflectedGlsl.Extract(code, reflection));
-                Keep(file, reflected);
-                return (blobs.Add(reflected), null);
+                InFlight.TryRemove(new KeyValuePair<string, Lazy<byte[]>>(file, translation));
+                throw;
             }
 
-            using Utf8Code glsl = ShaderDecompiler.ToGlslUtf8(code, debug: true);
-            Keep(file, glsl.Span);
-            return (blobs.Add(glsl.Span), null);
+            if (translation == mine) KeepLater(file, bytes);
+            return (blobs.Add(bytes), null);
         }
         catch (BfShaderFormatException ex)
         {
             return (BlobPool.None, ex.Message);
         }
+    }
+
+    private byte[] Text(ShaderStageCode code, StageReflection? reflection)
+    {
+        Interlocked.Increment(ref _decompiled);
+        if (text == StageText.Reflected) return System.Text.Encoding.UTF8.GetBytes(ReflectedGlsl.Extract(code, reflection));
+
+        using Utf8Code glsl = ShaderDecompiler.ToGlslUtf8(code, debug: true);
+        return glsl.Span.ToArray();
     }
 }
