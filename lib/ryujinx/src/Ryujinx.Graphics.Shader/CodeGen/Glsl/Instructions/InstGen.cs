@@ -53,7 +53,8 @@ namespace Ryujinx.Graphics.Shader.CodeGen.Glsl.Instructions
             // Starting in the 496.13 NVIDIA driver, there's an issue with assigning variables to negated expressions.
             // (-expr) does not work, but (0.0 - expr) does. This should be removed once the issue is resolved.
 
-            return $"{zero} - {Enclose(srcExpr, src, operation.Inst, info, false)}";
+            // This is a subtraction, so both the operand and the whole need parenthesis: -(a + b) * c is not 0.0 - a + b * c.
+            return $"({zero} - {(src is AstOperation ? $"({srcExpr})" : srcExpr)})";
         }
 
         private static string GetExpression(CodeGenContext context, AstOperation operation)
