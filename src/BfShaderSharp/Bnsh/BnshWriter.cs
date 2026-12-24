@@ -113,8 +113,8 @@ public sealed class BnshWriter
         _sink.PatchU32(block + 4, (uint)(dataEnd - block));
         _sink.PatchU64(block + 8, (ulong)(dataEnd - block));
 
-        long strings = Strings(file.Name);
-        Relocations([(0, mainEnd), (mainEnd, objectEnd - mainEnd), (objectEnd, 0), (objectEnd, 0), (data, dataEnd - data), (strings, _sink.Length - strings)]);
+        var (strings, stringsEnd) = Strings(file.Name);
+        Relocations([(0, mainEnd), (mainEnd, objectEnd - mainEnd), (objectEnd, 0), (objectEnd, 0), (data, dataEnd - data), (strings, stringsEnd - strings)]);
         _sink.PatchU32(0x1C, (uint)_sink.Length);
     }
 
@@ -209,7 +209,7 @@ public sealed class BnshWriter
         }
     }
 
-    private long Strings(string name)
+    private (long Start, long End) Strings(string name)
     {
         _sink.Align(8);
         long start = _sink.Length;
@@ -231,22 +231,18 @@ public sealed class BnshWriter
             if (text == name) _sink.PatchU32(0x10, (uint)at + 2);
         }
 
+        long end = _sink.Length;
         _sink.Align(8);
         _sink.PatchU64(start + 8, (ulong)(_sink.Length - start));
-        return start;
+        return (start, end);
     }
 
     // Lists every pointer by the section it points into, runs of neighbouring pointers as one entry.
     private void Relocations((long Start, long Size)[] sections)
     {
-        List<(long At, int Count)>[] runs = [.. sections.Select(_ => new List<(long, int)>())];
-        foreach (var (at, target) in _pointers)
-        {
-            if (target == 0) continue;
-            var list = runs[Array.FindLastIndex(sections, section => target >= section.Start && target < section.Start + section.Size)];
-            if (list.Count > 0 && list[^1] is var (first, count) && at == first + count * 8L && count < byte.MaxValue) list[^1] = (first, count + 1);
-            else list.Add((at, 1));
-        }
+        var pointers = _pointers.Where(pointer => pointer.Value != 0)
+            .ToLookup(pointer => Array.FindLastIndex(sections, section => pointer.Value >= section.Start && pointer.Value < section.Start + section.Size), pointer => pointer.Key);
+        List<PointerRun>[] runs = [.. sections.Select((_, section) => PointerRun.Find(pointers[section]))];
 
         long table = _sink.Length;
         _sink.PatchU32(0x18, (uint)table);
@@ -265,13 +261,7 @@ public sealed class BnshWriter
             entries += list.Count;
         }
 
-        foreach (var (at, count) in runs.SelectMany(list => list))
-        {
-            _sink.U32((uint)at);
-            _sink.U16(1);
-            _sink.U8((byte)count);
-            _sink.U8(0);
-        }
+        foreach (PointerRun run in runs.SelectMany(list => list)) run.Write(_sink);
     }
 
     private long Shared(Dictionary<string, long> written, ReadOnlyMemory<byte> bytes)

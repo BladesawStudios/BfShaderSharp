@@ -30,6 +30,23 @@ public readonly struct ShaderOption
 
     public int DefaultChoice => _layout.WideCounts ? (short)_view.U16(_at + _layout.DefaultChoice) : _view.U8(_at + _layout.DefaultChoice);
 
+    /// <summary>Where the option's value is in the block of options, in version 3.</summary>
+    public int BlockOffset => _view.U16(_at + 0x1A);
+
+    /// <summary>Whether the option can be read from that block, in version 3.</summary>
+    public byte Flag => _view.U8(_at + 0x1C);
+
+    /// <summary>The number each choice stands for in the shaders, or null when the file does not say.</summary>
+    public IReadOnlyList<uint>? Values
+    {
+        get
+        {
+            ByteView view = _view;
+            long values = (long)view.U64(_at + 0x10);
+            return values == 0 ? null : [.. Enumerable.Range(0, Choices.Count).Select(choice => view.U32(values + choice * 4))];
+        }
+    }
+
     public byte KeyOffset => _view.U8(_at + _layout.KeyOffset);
 
     public uint Mask => _view.U32(_at + 0x20);
