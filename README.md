@@ -16,7 +16,7 @@ Ryujinx translator DLLs in `lib/ryujinx` are the remaining platform-neutral depe
 
 ## Writing files
 
-`BnshWriter.Write` builds a Switch BNSH file from compiled stages and the names of their bindings, and `SharcbWriter.Write` builds a Switch SHARC file from the same `SharcVariation` records the reader returns. Compiled code comes from elsewhere: this library has no compiler. The eight SHARC files of Breath of the Wild's `Bootup.pack` come out byte for byte the same.
+`BfshaWriter.Write` builds a Switch BFSHA file from `BfshaContents`, which `BfshaContents.From` takes out of one that was read. The ten files of Breath of the Wild come out byte for byte the same. `BnshWriter.Write` builds a Switch BNSH file from compiled stages and the names of their bindings, and `SharcbWriter.Write` builds a Switch SHARC file from the same `SharcVariation` records the reader returns. Compiled code comes from elsewhere: this library has no compiler. The eight SHARC files of Breath of the Wild's `Bootup.pack` come out byte for byte the same.
 
 ## SHARC files
 

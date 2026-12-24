@@ -60,6 +60,28 @@ public readonly struct ShaderModel
 
     public int RowWords => StaticKeyLength + DynamicKeyLength;
 
+    /// <summary>Which uniform blocks the game binds itself, a bit for each. Version 3 only.</summary>
+    internal uint BoundBlocks => _view.U32(_at + 0xA0);
+
+    /// <summary>The numbers of the blocks for the material, shape, skeleton and options. Version 3 only.</summary>
+    internal byte[] SpecialBlocks => _view.Bytes(_at + 0xB6, 4).ToArray();
+
+    internal ReadOnlyMemory<byte> BnshBytes => (long)_view.U64(_at + _layout.Bnsh) is var start and not 0 ? _view.Bytes(start, _view.U32(start + 0x1C)) : default;
+
+    /// <summary>What a sampler is called in the code of each stage. Version 3 only.</summary>
+    internal StageSymbols SamplerSymbols(int index) => Symbols(0, index);
+
+    /// <summary>What a uniform block is called in the code of each stage. Version 3 only.</summary>
+    internal StageSymbols UniformBlockSymbols(int index) => Symbols(8, index);
+
+    private StageSymbols Symbols(int field, int index)
+    {
+        ByteView view = _view;
+        long at = (long)view.U64((long)view.U64(_at + 0x78) + field) + index * 0x20L;
+        string Name(int stage) => view.String((long)view.U64(at + stage * 8));
+        return new(Name(0), Name(1), Name(2), Name(3));
+    }
+
     public ProgramLookup CreateLookup() => new(Options(), KeyRows, RowWords, ProgramCount);
 
     // The options as the lookup sees them: a static option keys the word at its index, a dynamic option's word follows the static words, less its key offset.

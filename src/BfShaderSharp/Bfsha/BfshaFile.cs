@@ -39,6 +39,8 @@ public sealed class BfshaFile
 
     public int ModelCount { get; }
 
+    internal int Unknown => _view.U16(_layout.ModelCount + 2);
+
     public static BfshaFile Read(ReadOnlyMemory<byte> bytes)
     {
         ByteView view = new(bytes);
