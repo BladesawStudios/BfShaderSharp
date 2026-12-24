@@ -32,4 +32,4 @@
 ## Later
 
 - `BfShaderSharp.Decompile`: SASS to GLSL, separate from the readers.
-- Writers, if a use turns up.
+- A BFSHA writer. BNSH and SHARC files can be written.

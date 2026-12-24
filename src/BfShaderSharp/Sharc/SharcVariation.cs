@@ -10,12 +10,15 @@ public sealed record SharcVariation(
     ReadOnlyMemory<byte> ByteCode,
     ReadOnlyMemory<byte> ControlCode,
     IReadOnlyList<SharcBlock> Blocks,
-    IReadOnlyList<SharcSymbol> Buffers,
+    IReadOnlyList<SharcBlock> Buffers,
     IReadOnlyList<SharcSymbol> Attributes,
     IReadOnlyList<SharcSymbol> Uniforms,
     IReadOnlyList<SharcSymbol> Samplers,
     ShaderArchitecture Architecture = ShaderArchitecture.Ampere)
 {
+    /// <summary>The images the stage writes to, which mostly compute stages do.</summary>
+    public IReadOnlyList<SharcSymbol> Images { get; init; } = [];
+
     /// <summary>The stage code in the form the decompiler takes; every stage a SHARC file holds has one.</summary>
     public ShaderStageCode ToStageCode() => new(Stage switch
     {
