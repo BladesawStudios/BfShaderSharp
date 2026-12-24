@@ -39,6 +39,9 @@ public static class ShaderDecompiler
         return glsl.ToString();
     }
 
+    /// <summary>The bytes of the constants a stage carries, which the GLSL reads as constant buffer 1. Empty when it has none.</summary>
+    public static byte[] Constants(ShaderStageCode code) => ImmediateConstants.Read(code.ControlCode.Span, code.ByteCode.Span);
+
     /// <summary>Decompiles to UTF-8 text in a buffer reused by the next call on the same thread; dispose it when done.</summary>
     public static Utf8Code ToGlslUtf8(ShaderStageCode code, bool debug = false)
     {
