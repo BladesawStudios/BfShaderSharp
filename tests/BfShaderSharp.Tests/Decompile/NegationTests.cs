@@ -1,0 +1,28 @@
+using BfShaderSharp.Bnsh;
+using BfShaderSharp.Decompile;
+using ShaderStage = BfShaderSharp.Bnsh.ShaderStage;
+
+namespace BfShaderSharp.Tests.Decompile;
+
+public class NegationTests
+{
+    // Written for this test and compiled with uam:
+    // o = vec4(a.x * -abs(a.y) * a.z, -max(a.x * a.w, a.y) * a.z, -(a.x + a.y) * a.w, 1.0);
+    private const string Code =
+        "785634120000000000000000000000000000000000000000000000000000000000000000000000000000000000000000610406020000000000000000" +
+        "0000000000F00F00000000000F00000000000000000000000000000000000000000000000000000000F00F0000000000000000000000000000000000" +
+        "0000000000000000E00720E000B81C0000F0070000F8030101FF4708807FD8EF02FF0708807FD8EFE00FC0E000805F0003FF170000305B5C04FF8708" +
+        "807FD8EF030237000010685C2907C0FC01985F0005FFC708807FD8EF030437000010685C060257000010685CE60720FC00981F00060167008017605C" +
+        "040467000010695C010217000010585CE107C0FC0084E307010517000010695C0200F70F8007985C02FF0707807FF0EFE101205C00840F0002FF4707" +
+        "807FF0EF02FF8707807FF0EF02FFC707807FF0EFE10420BC0084170003FF0708807FF0EF04FF4708807FF0EF01FF8708807FF0EFE105E0FD00FC1F00" +
+        "00FFC708807FF0EF0F000700000000E30F0087FFFF0F40E2";
+
+    [Fact]
+    public void ANegatedFactorKeepsItsParenthesis()
+    {
+        byte[] code = Convert.FromHexString(Code);
+        string glsl = ShaderDecompiler.ToGlsl(new ShaderStageCode(ShaderStage.Vertex, (byte[])[.. code, .. new byte[0x200 - code.Length]], new byte[0x7c8], ShaderArchitecture.Maxwell));
+        Assert.Contains("temp_2 * (0.0 - (max(temp_0, temp_1 * temp_3)))", glsl);
+        Assert.Contains("temp_3 * (0.0 - (temp_1 + temp_0))", glsl);
+    }
+}
