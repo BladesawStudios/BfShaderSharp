@@ -26,6 +26,7 @@ public sealed class BnshFile
         CodeTarget = view.U32(blockOffset + 0x14);
         CompilerVersion = view.U32(blockOffset + 0x18);
         VariationCount = view.Count(blockOffset + 0x1C);
+        ToolVersions = view.U64(blockOffset + 0x30);
         _variationStart = (long)view.U64(blockOffset + 0x20);
         if (_variationStart + (long)VariationCount * BnshVariation.EntrySize > view.Length)
             throw new BfShaderFormatException($"Variation table of {VariationCount} entries runs past the file", _variationStart);
@@ -43,6 +44,9 @@ public sealed class BnshFile
     public uint CodeTarget { get; }
 
     public uint CompilerVersion { get; }
+
+    /// <summary>Four 16-bit version numbers of the tools that made the file.</summary>
+    public ulong ToolVersions { get; }
 
     public int VariationCount { get; }
 

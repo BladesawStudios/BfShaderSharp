@@ -26,7 +26,7 @@ public readonly struct StageReflection
 
     public int ImageSlot(int index) => Slot(_view.I32(_offset + 0x48), index);
 
-    public (int X, int Y, int Z) ComputeWorkGroup => (_view.I32(_offset + 0x3C), _view.I32(_offset + 0x40), _view.I32(_offset + 0x44));
+    public (int X, int Y, int Z) ComputeWorkGroup => (_view.I32(_offset + 0x40), _view.I32(_offset + 0x44), _view.I32(_offset + 0x48));
 
     public ResDict Inputs => new(_view, (long)_view.U64(_offset));
 

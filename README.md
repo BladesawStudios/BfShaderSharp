@@ -14,6 +14,10 @@ Projects: `BfShaderSharp` (readers), `BfShaderSharp.Decompile` (stage code to GL
 one prepared file for any game), `BfShaderSharp.Materials` (pick the program a BFRES material runs, over BfresSharp), `BfShaderSharp.Assets` (prepare a romfs's models, materials and textures into one asset pack), `BfShaderSharp.Cli` (`bfshader list|prepare|show|select|assets|inspect`). The decompiler lowers Ampere to Maxwell in managed code, so it runs on any platform .NET does; the prebuilt
 Ryujinx translator DLLs in `lib/ryujinx` are the remaining platform-neutral dependency. The native lowering in `tools/AmpereLowerOracle` is only the reference the tests compare against (`BFS_AMPERE_LOWER`).
 
+## Writing files
+
+`BnshWriter.Write` builds a Switch BNSH file from compiled stages and the names of their bindings, and `SharcbWriter.Write` builds a Switch SHARC file from the same `SharcVariation` records the reader returns. Compiled code comes from elsewhere: this library has no compiler. The eight SHARC files of Breath of the Wild's `Bootup.pack` come out byte for byte the same.
+
 ## SHARC files
 
 `SharcbFile.Read` opens a compiled SHARC file (the AGL resolve, sky and post programs, found in `ApplicationPackage` and read with SarcSharp). `Programs` lists each program with its options, and `Variation(program, index, stage).ToStageCode()` gives code for `ShaderDecompiler`. `SharcPreparer` prepares a whole file into a `.bfsp` (`bfshader prepare <package.sarc.zs> <out.bfsp> --entry AglShader.sharcb`), one model for each program. Compute, task and mesh stages decompile too; a task or mesh stage becomes GLSL for `GL_EXT_mesh_shader` and a prepared file keeps eight stage slots (version 2).

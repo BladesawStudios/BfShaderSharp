@@ -16,6 +16,8 @@ internal static class SharcbReader
     private const uint ControlMagic = 0x98761234;
     private const int ControlProgramSize = 0x38;
     private const int MaxwellCodeSize = 0x704;
+    // A header of this size has no list of images.
+    private const int ShortHeader = 80;
 
     // Reads the variation list that starts at the offset; next is the offset of the section after it.
     internal static List<SharcVariation> ReadVariations(ByteView view, long offset, long dataOffset, out long next)
@@ -46,8 +48,8 @@ internal static class SharcbReader
         bool maxwell = controlView.U32(ControlProgramSize) == 0 && control.Length > MaxwellCodeSize + 4;
         uint size = maxwell ? controlView.U32(MaxwellCodeSize) : controlView.U32(ControlProgramSize);
         return new SharcVariation((SharcStage)type, view.Bytes(byteCode, size), control,
-            Blocks(view, pos + 20, pos), Symbols(view, pos + 32, pos), Symbols(view, pos + 44, pos), Symbols(view, pos + 56, pos), Symbols(view, pos + 68, pos),
-            maxwell ? ShaderArchitecture.Maxwell : ShaderArchitecture.Ampere);
+            Blocks(view, pos + 20, pos), Blocks(view, pos + 32, pos), Symbols(view, pos + 44, pos), Symbols(view, pos + 56, pos), Symbols(view, pos + 68, pos),
+            maxwell ? ShaderArchitecture.Maxwell : ShaderArchitecture.Ampere) { Images = view.I32(pos + 12) == ShortHeader ? [] : Symbols(view, pos + ShortHeader, pos) };
     }
 
     // A list is a count followed by the offset of its first entry from the start of the variation body.

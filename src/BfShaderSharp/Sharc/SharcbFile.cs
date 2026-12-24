@@ -14,12 +14,13 @@ public sealed class SharcbFile
     private const uint MinimumAlignment = 2048;
     internal const long NameOffset = 0x150;
 
-    private SharcbFile(string name, int version, IReadOnlyList<SharcProgram> programs, IReadOnlyList<SharcVariation> variations)
+    private SharcbFile(string name, int version, IReadOnlyList<SharcProgram> programs, IReadOnlyList<SharcVariation> variations, ReadOnlyMemory<byte> programList)
     {
         Name = name;
         Version = version;
         Programs = programs;
         Variations = variations;
+        ProgramList = programList;
     }
 
     public string Name { get; }
@@ -30,6 +31,9 @@ public sealed class SharcbFile
 
     /// <summary>Every compiled stage of the file, in the order programs index them.</summary>
     public IReadOnlyList<SharcVariation> Variations { get; }
+
+    /// <summary>The list of programs as the file has it, its size first. A Wii U file of the same programs has the same bytes.</summary>
+    public ReadOnlyMemory<byte> ProgramList { get; }
 
     public SharcProgram? Program(string name) => Programs.FirstOrDefault(p => p.Name == name);
 
@@ -53,6 +57,6 @@ public sealed class SharcbFile
         long table = NameOffset + alignment;
         List<SharcVariation> variations = SharcbReader.ReadVariations(view, table, dataOffset, out long next);
         List<SharcProgram> programs = SharcbReader.ReadPrograms(view, next);
-        return new SharcbFile(view.CString(NameOffset), version, programs, variations);
+        return new SharcbFile(view.CString(NameOffset), version, programs, variations, view.Bytes(next, view.Count(next)));
     }
 }
